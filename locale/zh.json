@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "PTC-Lite 模式",
+    "description": "PTC 模式删去 goal/todo/计划模式/present，裁剪系统提示，并把工具结果渲染成计数、窗口与落盘指针；edit 与 write 还会重试 Windows 上瞬时的 ReplaceFileW EIO (Win32 1175) 失败。Windows 上由 dsh-bash-native 提供原生 bash。"
+  }
+}

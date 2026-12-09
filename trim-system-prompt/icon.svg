@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Text lines with the outer lines trimmed away">
+  <g stroke="#2e8b8b" stroke-width="4" stroke-linecap="round">
+    <path d="M14 16h13" opacity="0.35"/>
+    <path d="M14 26h28"/>
+    <path d="M14 36h36"/>
+    <path d="M14 46h19"/>
+  </g>
+  <g fill="none" stroke="#2e8b8b" stroke-width="3" stroke-linecap="round">
+    <path d="M44 12v12M44 40v12"/>
+    <path d="M38 18h12M38 46h12"/>
+  </g>
+</svg>

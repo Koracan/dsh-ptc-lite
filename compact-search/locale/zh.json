@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "紧凑工具结果",
+    "description": "把 grep/glob/read/bash/job_output 影子注册成返回 string 的紧凑工具。read 仍只返回一个字符串，并新增可选的 format: 'raw' 来取未改动的文件原文片段，因此 console.log 不会同时打印带行号视图和原文。于是搜索只打印计数与少量匹配、shell 只打印退出状态加头尾窗口，并始终给出一份含完整输出的落盘文件。"
+  }
+}

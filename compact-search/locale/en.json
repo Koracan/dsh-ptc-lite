@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Terse tool results",
+    "description": "Shadow-registers grep/glob/read/bash/job_output to return compact strings. Read stays one string and adds an opt-in format: 'raw' for the exact original file slice, so console.log never prints the numbered view and the raw text together. Searches print a count header and few matches, shell output prints its exit markers plus a head/tail window, and the complete text always stays on disk behind a pointer."
+  }
+}

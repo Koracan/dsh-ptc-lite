@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "PTC-Lite Mode",
+    "description": "PTC mode with goal/todo/plan/present removed, a trimmed system prompt, and tool results rendered as counts, windows and persisted-output pointers; edit and write also retry the transient Windows ReplaceFileW EIO (Win32 1175) failure. On Windows the preset runs a native bash from dsh-bash-native."
+  }
+}

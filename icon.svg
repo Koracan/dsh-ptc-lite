@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Braces around a lightning bolt">
+  <g fill="none" stroke="#4b5bd6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 12h-6a4 4 0 0 0-4 4v32a4 4 0 0 0 4 4h6"/>
+    <path d="M42 12h6a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4h-6"/>
+  </g>
+  <path d="M35 16 25 35h7l-3 13 10-19h-7z" fill="#4b5bd6"/>
+</svg>

@@ -1,0 +1,66 @@
+{
+  "name": "dsh-ptc-lite",
+  "version": "0.5.1",
+  "private": false,
+  "type": "module",
+  "description": "PTC-Lite agent presets (workspace and Cordis customization) with a native Windows bash (dsh-bash-native), prompt trim, terse tool results, and a Windows mutation retry (edit/write/apply_patch)",
+  "license": "ISC",
+  "author": "koracan",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "agent-preset",
+    "ptc",
+    "cordis"
+  ],
+  "exports": {
+    "./trim-system-prompt": "./trim-system-prompt/index.js",
+    "./trim-system-prompt/locale/*.json": "./trim-system-prompt/locale/*.json",
+    "./trim-system-prompt/icon": "./trim-system-prompt/icon.svg",
+    "./compact-search": "./compact-search/index.js",
+    "./compact-search/locale/*.json": "./compact-search/locale/*.json",
+    "./compact-search/icon": "./compact-search/icon.svg",
+    "./fs-retry": "./fs-retry/index.js",
+    "./fs-retry/locale/*.json": "./fs-retry/locale/*.json",
+    "./fs-retry/icon": "./fs-retry/icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "trim-system-prompt/index.js",
+    "trim-system-prompt/locale/*.json",
+    "trim-system-prompt/icon.svg",
+    "compact-search/index.js",
+    "compact-search/locale/*.json",
+    "compact-search/icon.svg",
+    "fs-retry/index.js",
+    "fs-retry/locale/*.json",
+    "fs-retry/icon.svg",
+    "locale/*.json",
+    "icon.svg",
+    "LICENSE",
+    "README.md"
+  ],
+  "peerDependencies": {
+    "dsh-bash-native": "^0.3.7"
+  },
+  "peerDependenciesMeta": {
+    "dsh-bash-native": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "dsh": "^0.2.3-alpha.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

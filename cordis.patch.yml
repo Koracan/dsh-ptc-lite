@@ -1,0 +1,564 @@
+# Patch layer for the `dsh-ptc-lite` bundle: the whole PTC-Lite mode.
+#
+# Two preset declarations (`@deepseek-ai/dsh-agent-preset`): `ptc-lite` and its
+# Harness-customization sibling `ptc-lite-cordis`, plus the plugins their
+# `config.plugins` name. The profile's own `cordis.patch.yml` no longer restates
+# any of this; it keeps only the deployment preference for which preset is
+# selected (`@deepseek-ai/dsh-agent-preset-registry`: `selectedDefault: ptc-lite`).
+#
+# Child rows use package specifiers, not relative paths, for two reasons: a
+# relative path in a bundle patch resolves against the PROFILE directory (the
+# composed entry list is mounted under the profile's root include), and only a
+# package specifier gets display metadata — `readPluginMeta` resolves
+# `<specifier>/locale/en.json` and `<specifier>/icon` through the package
+# exports map, so `dsh-ptc-lite/compact-search` shows its own title,
+# description and icon in Plugin Manager.
+#
+# A preset row IS a `@deepseek-ai/dsh-agent-preset` declaration: `config.id` is
+# the preset identity a session saves, and `config.plugins` is the child plugin
+# entry list mounted once for the preset, covering every agent joined to it
+# (subagents included).
+- insert:
+    - id: preset-ptc-lite
+      name: "@deepseek-ai/dsh-agent-preset"
+      config:
+        id: ptc-lite
+        name: PTC Lite 模式
+        description: 基于 PTC 模式的精简版：仅保留 shell、文件读写与搜索、后台任务、技能、子代理委派、追问与联网，
+          并把工具结果压成带落盘指针的紧凑文本；删除 goal、todo、计划模式与 present。
+        plugins:
+          # The `ptc-lite` agent preset: PTC mode with the scaffolding cut down.
+          #
+          # Derived from the shipped `ptc` preset, which is `standard` presented as a
+          # generated SDK: `run_code` is the only tool the model calls directly, and every
+          # other registry row becomes a callable in that SDK. What this preset changes is
+          # which rows feed the SDK and what the persona says.
+          #
+          # Deleted from `ptc`, and why:
+          #   - command-goal / tool-goal                     no goal tracking in a lite agent
+          #   - planning group (plan-mode)                    injects a long plan-mode section
+          #   - tool-todo                                     no task list
+          #   - present                                       no deliverable presentation
+          #   - tool-subagent-codex / -claude-code            those providers are not installed
+          #   - workflow-ptc / tool-workflow / tool-ralph     no workflow consumer remains in
+          #                                                   this preset, so no engine row;
+          #                                                   `delegation` keeps only its realm
+          #
+          # `complete: true` is deliberately NOT used: it would restore the persona as the
+          # SOLE prompt section, which also drops `tools:sdk` — in PTC mode the only place
+          # the model can learn the per-tool signatures — and it would freeze one scope's
+          # declarations into a static string.
+
+          # ── identity ────────────────────────────────────────────────────────────────
+
+          - id: persona
+            name: "@deepseek-ai/dsh-persona"
+            config:
+                prefix: |-
+                  When a skill references other files by a relative path, check the resourceBase returned by the skill tool.
+
+                  Use job_output with wait: true rather than sleep on a background task.
+
+                  End your turn if the next step depends on a subagent's work. Do NOT wait them.
+
+          - id: agent-instructions
+            name: "@deepseek-ai/dsh-agent-instructions"
+            config:
+              maxBytes: 65536
+
+          # ── shell ───────────────────────────────────────────────────────────────────
+
+          # On Windows this preset carries its own shell instead of following the
+          # deployment's. The realm group mounts `dsh-bash-native`, whose rubash
+          # engine is a native POSIX bash (no Git for Windows, no MSYS runtime), and
+          # the harness `bash` tool runs on that isolated `shell`. Nothing is
+          # displaced on the host plane: the group isolates `shell`, so another
+          # preset's executor — a stock `pwsh`/`bash` pair or a Git Bash deployment —
+          # keeps serving its own agents.
+          #
+          # The group is disabled off Windows (the engine ships as a Windows build),
+          # where the top-level rows keep base's platform switch: `bash` on POSIX.
+          #
+          # `requireEngineOnLoad` makes a Windows host without a resolvable engine
+          # fail the preset at mount instead of handing every session a `bash` tool
+          # that fails on its first call; this is the same configuration
+          # dsh-bash-native's own presets use. The package must therefore be present
+          # in the profile (`dsh plugin add dsh-bash-native`); it is an optional peer
+          # dependency of this bundle so a POSIX-only install can skip it.
+          - id: shell-native
+            name: cordis:group
+            group: true
+            isolate:
+              shell: true
+            disabled: !!js process.platform !== 'win32'
+            config:
+              - id: bash-native
+                name: "dsh-bash-native"
+                config:
+                  confine: true
+                  requireEngineOnLoad: true
+
+              # Mounted inside the group so its `inject: ['shell']` resolves the
+              # engine above. Tool names are global per agent scope, so the
+              # Windows branch must not also mount the top-level row below.
+              - id: bash-tool-native
+                name: "@deepseek-ai/dsh-tool-bash"
+
+          - id: tool-bash
+            name: "@deepseek-ai/dsh-tool-bash"
+            disabled: !!js process.platform === 'win32'
+
+          # ── filesystem ──────────────────────────────────────────────────────────────
+
+          # The host's per-call read caps are what actually bound one big read
+          # here. In PTC the model-facing result is a `run_code` result, and
+          # `dsh-spill-policy` exempts only a tool literally named `read`
+          # (spill-policy/lib/index.js: `exec.name === \"read\"`), so widening the
+          # deployment budget alone would buy ~1 KB: `readMaxBytes` (51200) is the
+          # real wall, and `readLimit` (2000) is both the default and the maximum
+          # `limit`. Raised for THIS preset only, matched by the deployment's
+          # `spill-policy: maxInlineTokens: 55000` (~220,000 characters), which is
+          # the model-facing ceiling that no preset-level row can widen.
+          #
+          # DSH 0.2.3 exposes per-tool switches here. PTC-Lite keeps only one
+          # mutation surface: `apply_patch` handles create, update, delete and
+          # move in one call (and one diff card), so `edit`/`write` are turned
+          # off rather than left as a second way to do the same thing. The
+          # switch is config-only and per-preset: the Web surface disables the
+          # host-level `tool-fs` row, so no global registration or restriction
+          # is needed, and no other preset is affected. `applyPatch` defaults to
+          # the resolved `edit` value, so it is restated as `true`.
+          - id: tool-fs
+            name: "@deepseek-ai/dsh-tool-fs"
+            config:
+              readLimit: 8000
+              readMaxBytes: 204800
+              write: false
+              edit: false
+              applyPatch: true
+
+          # Windows publishes an existing file through ReplaceFileW, which returns
+          # EIO (Win32 1175) while another process (editor indexer, antivirus,
+          # watcher) holds the destination — usually for milliseconds, but for
+          # seconds when an indexer or a scanner re-reads the file. The host does
+          # not retry it, so a transient race surfaces as a failed
+          # `edit`/`write`/`apply_patch`. This row wraps `tools/execute`, the
+          # registry's documented around-dispatch waterfall ("for timeout,
+          # retry, or metrics"), and retries ONLY that error, five times after
+          # 0.3/0.6/1.0/2.0/4.0 s. The whole tool body re-runs, so the write
+          # intent and stale-version guard are re-evaluated against the unchanged
+          # destination.
+          #
+          # No `presetId` gate is needed any more: the listener is registered
+          # on THIS preset's row scope, and `tools/execute` is scope-filtered to
+          # the Agent's scope chain, so it hears only Agents composed with this
+          # preset — including a Session created under another preset and
+          # switched here afterwards. A Session that switches away stops
+          # matching, because the preset scope leaves its chain.
+          - id: fs-retry
+            name: "dsh-ptc-lite/fs-retry"
+
+          - id: tool-fs-search
+            name: "@deepseek-ai/dsh-tool-fs-search"
+            config:
+              sampleOverCapGlobResults: false
+
+          # ── background jobs ────────────────────────────────────────────────────────
+
+          - id: tool-jobs
+            name: "@deepseek-ai/dsh-tool-jobs"
+
+          # ── skills ──────────────────────────────────────────────────────────────────
+
+          - id: skill-filesystem
+            name: "@deepseek-ai/dsh-skill-filesystem"
+
+          - id: tool-skill
+            name: "@deepseek-ai/dsh-tool-skill"
+
+          # ── compaction ──────────────────────────────────────────────────────────────
+
+          # `compaction-basic` reads `toolResultPrune` through `ctx.get`, so the pruner
+          # shares this realm rather than sitting outside it.
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: "@deepseek-ai/dsh-compaction-basic"
+
+              - id: command-compact
+                name: "@deepseek-ai/dsh-command-compact"
+
+              - id: tool-result-pruner
+                name: "@deepseek-ai/dsh-compaction-tool-result-pruner"
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+
+          # ── delegation ──────────────────────────────────────────────────────────────
+
+          # The `subagents` registry and its spawn/fork backends stay on the HOST plane;
+          # these rows contribute the delegation TOOLS, which resolve that host registry.
+          #
+          # The realm shell stays although no engine row remains: the rows here inject
+          # `subagents`, not `workflowEngine`, so an absent in-realm provider does not
+          # block the mount — only an enabled `tool-workflow`/`tool-ralph` would need one.
+          #
+          # DSH 0.2.2 moved `list_agents` OUT of the `.../list-agents` subpath (the export
+          # is gone, so a row naming it fails the whole preset at mount) and into
+          # `@deepseek-ai/dsh-tool-subagent-control` itself: one row now contributes
+          # `list_agents`, `send_message`, and `interrupt_agent`. Agents are addressed by
+          # name (`{ agent: "reviewer" }`), not by Session id.
+          #
+          # The same release renamed `modelSelectionSettings` to `modelSelection` and split
+          # model discovery into its own switch; the shipped `ptc` preset sets both, and
+          # this preset follows it so a subagent call can still choose its route.
+          #
+          # `backgroundMode` is not a config key of either release (the spawn provider is
+          # always background/continuable) and is dropped rather than silently ignored.
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: "@deepseek-ai/dsh-tool-subagent-control"
+
+              - id: tool-subagent
+                name: "@deepseek-ai/dsh-tool-subagent"
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+
+          # ── remaining model-facing rows ─────────────────────────────────────────────
+
+          - id: tool-ask-user
+            name: "@deepseek-ai/dsh-tool-ask-user"
+            config:
+              mode: timed
+              timeout: 120
+
+          # The `web` service and its search provider stay in the host composition; only
+          # the model-facing tool is per-session.
+          - id: tool-web
+            name: "@deepseek-ai/dsh-tool-web"
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+
+          # ── presentation ────────────────────────────────────────────────────────────
+
+          # The row waits for the host's `ptcRuntime`; a deployment composing no
+          # TypeScript runtime fails this preset at mount rather than at the first request.
+          - id: tool-presentation
+            name: "@deepseek-ai/dsh-agent-tool-presentation"
+            config:
+              mode: ptc
+
+          # ── prompt trim ─────────────────────────────────────────────────────────────
+
+          # Drops a deny list of host, shell and web/subagent sections for this
+          # preset's agents only, keeps every tool contract section, and trims the
+          # generated SDK declarations.
+          - id: prompt-trim
+            name: "dsh-ptc-lite/trim-system-prompt"
+
+          # ── terse results ───────────────────────────────────────────────────────────
+
+          # Registered AFTER the rows it shadows. It re-registers `grep`, `glob`,
+          # `read`, `bash` and `job_output` into each agent's own scope with
+          # `output.schema = { type: 'string' }`, so the generated SDK declares
+          # `grep(args): Promise<string>` and the model's existing
+          # `console.log(await tools.grep(...))` habit prints compact text. `read`
+          # stays one string and gains `format: 'view' | 'raw'`; raw returns the
+          # exact original slice, so a careless print can never duplicate it.
+          # See that file's header for the per-tool cap policy.
+          #
+          # DSH 0.2.3 note: `ctx.tools.get()` resolves the ROOT registry's entries,
+          # and this preset's PTC root exposes only `run_code`, so the host
+          # definition this row copies has to come from the scope's registration
+          # view instead (the source `setRoot()` hands every root). The plugin
+          # falls back to it and warns once if no such view exists, so a future
+          # break is loud rather than a preset that is silently not terse. See
+          # the README section "Reading a host definition after DSH 0.2.3".
+          - id: compact-search
+            name: "dsh-ptc-lite/compact-search"
+            config:
+              # Confines the shadows to this preset. `agent/created` is already
+              # scope-filtered to the agents of the preset that mounted this row,
+              # but `agent-preset/selected` is re-emitted on the HOST context by
+              # the preset registry, so every mounted row hears every session's
+              # switch. This gate keeps the terse tools inside PTC-Lite (and the
+              # plugin unregisters the agent-scope layer again when a session
+              # leaves), instead of handing them to whichever preset is selected
+              # next in a blank session.
+              presetId: ptc-lite
+              # Optional; these are the plugin's built-in defaults, restated so
+              # the dials are visible. They are applied when an AGENT is created,
+              # so a config edit reaches agents created after it through a live
+              # reload — no restart (unlike a code edit).
+              #
+              # Characters per shell / job window. Measured on 4,251 real bash
+              # calls from 80 sessions: p50 556, p90 4,067, 5.5% exceed 6,000.
+              # Raising the window buys fewer "go read the log" follow-ups and
+              # pays tokens on every big result; 6,000 keeps 77% of the host's
+              # own inline bytes while making 100% of them reachable behind the
+              # pointer (the host itself only spilled above 64,000 B).
+              shellMaxChars: 6000
+              jobMaxChars: 4000
+              # Matches / paths printed by one search; the header still states
+              # the true total and the narrowing instruction. The per-file cap
+              # stops one dense file from eating the whole window: measured over
+              # `vendor/fastctx/src`, 40 matches span 4 of 73 files uncapped and
+              # 10 files at 5 per file, for ~200 more characters.
+              grepMaxMatches: 60
+              grepPerFileMatches: 60
+              globMaxPaths: 60
+              # Fraction of a window taken from the HEAD. 0.4 is tail-weighted
+              # on purpose: shell and job output are process streams whose
+              # verdict (error summary, failing count, end of a traceback) is at
+              # the end, while the start is a command echo and progress noise.
+              headShare: 0.4
+
+    # The `ptc-lite-cordis` preset: the `ptc-lite` composition plus everything the
+    # agent needs to customize the running Harness instead of only the workspace.
+    #
+    # Deltas from `preset-ptc-lite`, and only these:
+    #   - the persona states the customization role and interpolates the model;
+    #   - `tool-cordis` adds runtime API inspection, and the plugin manager and
+    #     plugin market tools add live profile management (the latter two need a
+    #     profile, so they are disabled where `profileContext` is absent);
+    #   - the prompt trim keeps the Web surface section (`app:web-surface`),
+    #     because this agent is meant to work on the Web UI.
+    #
+    # A preset's `plugins` is a literal entry list, so this is a full copy rather
+    # than a reference to `preset-ptc-lite`; when the base preset changes, change
+    # this block too. The test "the two presets differ only by the documented
+    # deltas" pins the copy against drift.
+    - id: preset-ptc-lite-cordis
+      name: "@deepseek-ai/dsh-agent-preset"
+      config:
+        id: ptc-lite-cordis
+        name: PTC Lite Cordis 模式
+        description: 在 PTC Lite 的基础上加入 Cordis 运行时检查、插件管理与插件市场工具，
+          供模型直接定制当前 DSH；persona 声明定制职责并保留 Web surface 说明。
+        plugins:
+          # ── identity ────────────────────────────────────────────────────────────────
+
+          - id: persona
+            name: "@deepseek-ai/dsh-persona"
+            config:
+                prefix: |-
+                  You are a coding agent powered by the {{model}} model. You help the user customize DeepSeek Harness itself.
+
+                  When a skill references other files by a relative path, check the resourceBase returned by the skill tool.
+
+                  Use job_output with wait: true rather than sleep on a background task.
+
+                  End your turn if the next step depends on a subagent's work. Do NOT wait them.
+
+          - id: agent-instructions
+            name: "@deepseek-ai/dsh-agent-instructions"
+            config:
+              maxBytes: 65536
+
+          # ── shell ───────────────────────────────────────────────────────────────────
+
+          # Same Windows-native shell as `preset-ptc-lite`; see that block for the
+          # realm rationale. The group isolates `shell`, so no other preset is
+          # displaced, and the top-level row keeps base's platform switch.
+          - id: shell-native
+            name: cordis:group
+            group: true
+            isolate:
+              shell: true
+            disabled: !!js process.platform !== 'win32'
+            config:
+              - id: bash-native
+                name: "dsh-bash-native"
+                config:
+                  confine: true
+                  requireEngineOnLoad: true
+
+              - id: bash-tool-native
+                name: "@deepseek-ai/dsh-tool-bash"
+
+          - id: tool-bash
+            name: "@deepseek-ai/dsh-tool-bash"
+            disabled: !!js process.platform === 'win32'
+
+          # ── filesystem ──────────────────────────────────────────────────────────────
+
+          - id: tool-fs
+            name: "@deepseek-ai/dsh-tool-fs"
+            config:
+              readLimit: 8000
+              readMaxBytes: 204800
+              write: false
+              edit: false
+              applyPatch: true
+
+          - id: fs-retry
+            name: "dsh-ptc-lite/fs-retry"
+
+          - id: tool-fs-search
+            name: "@deepseek-ai/dsh-tool-fs-search"
+            config:
+              sampleOverCapGlobResults: false
+
+          # ── background jobs ────────────────────────────────────────────────────────
+
+          - id: tool-jobs
+            name: "@deepseek-ai/dsh-tool-jobs"
+
+          # ── skills ──────────────────────────────────────────────────────────────────
+
+          - id: skill-filesystem
+            name: "@deepseek-ai/dsh-skill-filesystem"
+
+          - id: tool-skill
+            name: "@deepseek-ai/dsh-tool-skill"
+
+          # ── compaction ──────────────────────────────────────────────────────────────
+
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: "@deepseek-ai/dsh-compaction-basic"
+
+              - id: command-compact
+                name: "@deepseek-ai/dsh-command-compact"
+
+              - id: tool-result-pruner
+                name: "@deepseek-ai/dsh-compaction-tool-result-pruner"
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+
+          # ── delegation ──────────────────────────────────────────────────────────────
+
+          # The registry and spawn/fork backends stay on the host plane; these rows
+          # contribute the delegation tools. The realm shell keeps the composition
+          # identical to `preset-ptc-lite` even though no engine row remains.
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: "@deepseek-ai/dsh-tool-subagent-control"
+
+              - id: tool-subagent
+                name: "@deepseek-ai/dsh-tool-subagent"
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+
+          # ── remaining model-facing rows ─────────────────────────────────────────────
+
+          - id: tool-ask-user
+            name: "@deepseek-ai/dsh-tool-ask-user"
+            config:
+              mode: timed
+              timeout: 120
+
+          - id: tool-web
+            name: "@deepseek-ai/dsh-tool-web"
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+
+          # ── Harness customization ───────────────────────────────────────────────────
+
+          # `cordis_inspect` reads the host's inspection registry (mounted by the
+          # Web surface's `cordis-host-runner` row): provider/method discovery and
+          # one exact contract, never a mutation. The manager and market tools act
+          # on the live profile, so they wait for `profileContext` and stay out of
+          # a session that has no profile to edit.
+          - id: tool-cordis
+            name: "@deepseek-ai/dsh-tool-cordis"
+
+          - id: tool-plugin-manager
+            name: "@deepseek-ai/dsh-plugin-manager/tools"
+            disabled: !!js "!ctx.get('profileContext')"
+
+          - id: tool-plugin-market
+            name: "@deepseek-ai/dsh-plugin-market/tools"
+            disabled: !!js "!ctx.get('profileContext')"
+
+          # ── presentation ────────────────────────────────────────────────────────────
+
+          - id: tool-presentation
+            name: "@deepseek-ai/dsh-agent-tool-presentation"
+            config:
+              mode: ptc
+
+          # ── prompt trim ─────────────────────────────────────────────────────────────
+
+          # Same trim as `preset-ptc-lite`, minus the `app:web-surface` denial: this
+          # preset edits the running Harness through the Web UI, so the surface
+          # paragraph belongs in its prompt.
+          - id: prompt-trim
+            name: "dsh-ptc-lite/trim-system-prompt"
+            config:
+              deniedSections:
+                - harness:source
+                - ui:deliverable-file-references
+
+          # ── terse results ───────────────────────────────────────────────────────────
+
+          # Same shadow configuration as `preset-ptc-lite`; the preset id names THIS
+          # preset so the selection gate cannot install a PTC-Lite shadow here.
+          - id: compact-search
+            name: "dsh-ptc-lite/compact-search"
+            config:
+              presetId: ptc-lite-cordis
+              shellMaxChars: 6000
+              jobMaxChars: 4000
+              grepMaxMatches: 60
+              grepPerFileMatches: 60
+              globMaxPaths: 60
+              headShare: 0.4
+
+# ── run_code fallback deadline ──────────────────────────────────────────────────
+
+# `run_code`'s own `timeoutMs` is a BACKSTOP, not the normal budget. The model is
+# expected to budget each nested call it makes (a bash timeoutMs, or a long
+# command promoted to a background job), so the outer deadline should only fire
+# when a program hangs without one. In practice the model often passes a timeout
+# to the inner tool and forgets the outer one, which leaves the runtime's
+# 120,000 ms default as the real deadline — short enough to kill a legitimate
+# build, test suite, or download mid-flight and lose the whole program.
+#
+# Raised to the runtime's own ceiling, 600,000 ms, so the backstop still bounds a
+# runaway program at ten minutes without becoming the budget. `maxTimeoutMs` is
+# deliberately NOT restated: it stays at its 600,000 schema default, and
+# `defaultMs` is `min(timeoutMs, maxTimeoutMs)`, so a deployment that lowers the
+# ceiling via the profile patch still tightens this default with it.
+#
+# This targets a HOST row, not a preset child: `ptcRuntime` is one deployment
+# service shared by every PTC session (and by `workflow-ptc`), so the raised
+# default applies beyond ptc-lite. A patch REPLACES the targeted row's whole
+# config rather than merging into it (see dsh-base/cordis.patch.yml), so any
+# field the base row configures in a future release must be restated here.
+- id: ptc-runtime
+  name: "@deepseek-ai/dsh-ptc-runtime-node"
+  config:
+    timeoutMs: 600000

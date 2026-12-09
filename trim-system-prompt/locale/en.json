@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Prompt trim",
+    "description": "Drops the noisy system-prompt sections for PTC-Lite agents (host environment, platform shell, web and subagent behaviour prose), keeps every tool contract section, and strips the generated SDK's doc comments and repeated intersection type."
+  }
+}
