@@ -42,7 +42,8 @@
     "locale/*.json",
     "icon.svg",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "README.zh.md"
   ],
   "peerDependencies": {
     "dsh-bash-native": "^0.3.7"
