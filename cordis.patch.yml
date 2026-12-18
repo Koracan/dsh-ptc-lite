@@ -24,7 +24,8 @@
       config:
         id: ptc-lite
         name: PTC Lite 模式
-        description: 基于 PTC 模式的精简版：仅保留 shell、文件读写与搜索、后台任务、技能、子代理委派、追问与联网，
+        description:
+          基于 PTC 模式的精简版：仅保留 shell、文件读写与搜索、后台任务、技能、子代理委派、追问与联网，
           并把工具结果压成带落盘指针的紧凑文本；删除 goal、todo、计划模式与 present。
         plugins:
           # The `ptc-lite` agent preset: PTC mode with the scaffolding cut down.
@@ -54,12 +55,12 @@
           - id: persona
             name: "@deepseek-ai/dsh-persona"
             config:
-                prefix: |-
-                  When a skill references other files by a relative path, check the resourceBase returned by the skill tool.
+              prefix: |-
+                When a skill references other files by a relative path, check the resourceBase returned by the skill tool.
 
-                  Use job_output with wait: true rather than sleep on a background task.
+                Use job_output with wait: true rather than sleep on a background task.
 
-                  End your turn if the next step depends on a subagent's work. Do NOT wait them.
+                End your turn if the next step depends on a subagent's work. Do NOT wait them.
 
           - id: agent-instructions
             name: "@deepseek-ai/dsh-agent-instructions"
@@ -327,7 +328,8 @@
       config:
         id: ptc-lite-cordis
         name: PTC Lite Cordis 模式
-        description: 在 PTC Lite 的基础上加入 Cordis 运行时检查、插件管理与插件市场工具，
+        description:
+          在 PTC Lite 的基础上加入 Cordis 运行时检查、插件管理与插件市场工具，
           供模型直接定制当前 DSH；persona 声明定制职责并保留 Web surface 说明。
         plugins:
           # ── identity ────────────────────────────────────────────────────────────────
@@ -335,14 +337,14 @@
           - id: persona
             name: "@deepseek-ai/dsh-persona"
             config:
-                prefix: |-
-                  You are a coding agent powered by the {{model}} model. You help the user customize DeepSeek Harness itself.
+              prefix: |-
+                You are a coding agent powered by the {{model}} model. You help the user customize DeepSeek Harness itself.
 
-                  When a skill references other files by a relative path, check the resourceBase returned by the skill tool.
+                When a skill references other files by a relative path, check the resourceBase returned by the skill tool.
 
-                  Use job_output with wait: true rather than sleep on a background task.
+                Use job_output with wait: true rather than sleep on a background task.
 
-                  End your turn if the next step depends on a subagent's work. Do NOT wait them.
+                End your turn if the next step depends on a subagent's work. Do NOT wait them.
 
           - id: agent-instructions
             name: "@deepseek-ai/dsh-agent-instructions"
@@ -399,9 +401,16 @@
 
           - id: skill-filesystem
             name: "@deepseek-ai/dsh-skill-filesystem"
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
 
           - id: tool-skill
             name: "@deepseek-ai/dsh-tool-skill"
+            config:
+              excludedSkills:
+                - official-plugins
+                - personalized-pages
 
           # ── compaction ──────────────────────────────────────────────────────────────
 
