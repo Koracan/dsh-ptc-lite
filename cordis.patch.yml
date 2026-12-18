@@ -137,27 +137,6 @@
               edit: false
               applyPatch: true
 
-          # Windows publishes an existing file through ReplaceFileW, which returns
-          # EIO (Win32 1175) while another process (editor indexer, antivirus,
-          # watcher) holds the destination — usually for milliseconds, but for
-          # seconds when an indexer or a scanner re-reads the file. The host does
-          # not retry it, so a transient race surfaces as a failed
-          # `edit`/`write`/`apply_patch`. This row wraps `tools/execute`, the
-          # registry's documented around-dispatch waterfall ("for timeout,
-          # retry, or metrics"), and retries ONLY that error, five times after
-          # 0.3/0.6/1.0/2.0/4.0 s. The whole tool body re-runs, so the write
-          # intent and stale-version guard are re-evaluated against the unchanged
-          # destination.
-          #
-          # No `presetId` gate is needed any more: the listener is registered
-          # on THIS preset's row scope, and `tools/execute` is scope-filtered to
-          # the Agent's scope chain, so it hears only Agents composed with this
-          # preset — including a Session created under another preset and
-          # switched here afterwards. A Session that switches away stops
-          # matching, because the preset scope leaves its chain.
-          - id: fs-retry
-            name: "dsh-ptc-lite/fs-retry"
-
           - id: tool-fs-search
             name: "@deepseek-ai/dsh-tool-fs-search"
             config:
@@ -406,9 +385,6 @@
               edit: false
               applyPatch: true
 
-          - id: fs-retry
-            name: "dsh-ptc-lite/fs-retry"
-
           - id: tool-fs-search
             name: "@deepseek-ai/dsh-tool-fs-search"
             config:
@@ -536,6 +512,28 @@
               grepPerFileMatches: 60
               globMaxPaths: 60
               headShare: 0.4
+
+    # Windows publishes an existing file through ReplaceFileW, which returns
+    # EIO (Win32 1175) while another process (editor indexer, antivirus,
+    # watcher) holds the destination — usually for milliseconds, but for
+    # seconds when an indexer or a scanner re-reads the file. The host does not
+    # retry it, so a transient race surfaces as a failed
+    # `edit`/`write`/`apply_patch`. This HOST row wraps `tools/execute`, the
+    # registry's documented around-dispatch waterfall ("for timeout, retry, or
+    # metrics"), and retries ONLY that error, five times after 0.3/0.6/1.0/2.0/
+    # 4.0 s. The whole tool body re-runs, so the write intent and
+    # stale-version guard are re-evaluated against the unchanged destination.
+    #
+    # It lives on the host plane rather than under each preset so ONE switch
+    # can widen it beyond the two lite presets. `config.allPresets: false` (the
+    # default, matching the original preset-scoped behaviour) wraps only Agents
+    # whose authoritative `agentPresets` binding names `ptc-lite` or
+    # `ptc-lite-cordis`; set it to `true` to retry every preset. Patch this row
+    # (e.g. in the profile's `cordis.patch.yml`) to flip the switch.
+    - id: fs-retry
+      name: "dsh-ptc-lite/fs-retry"
+      config:
+        allPresets: false
 
 # ── run_code fallback deadline ──────────────────────────────────────────────────
 

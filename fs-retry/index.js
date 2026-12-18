@@ -25,14 +25,16 @@
  *
  * The registry's documented around-dispatch waterfall exists for exactly this
  * ("Around-dispatch waterfall for timeout, retry, or metrics"), and it is what
- * the other policy rows use. This plugin now registers one `tools/execute`
- * listener on the preset's own scope. The event is scope-filtered
- * (`scopeTarget(ctx.tools, exec.agent)` routes up the Agent's scope chain), so
- * the listener hears ONLY calls of Agents composed with the preset that mounted
- * it: no per-Agent bookkeeping, no preset-id gate, and nothing to tear down
- * when a Session switches away or reloads. It is installed for both a native
- * root and a PTC root, because the PTC registry dispatches program calls
- * through the same `ToolExecutionPipeline` and emits the same event.
+ * the other policy rows use. This plugin registers one `tools/execute`
+ * listener at the HOST (unscoped) level, so it hears every Agent's calls —
+ * native or PTC, since the PTC registry dispatches program calls through the
+ * same `ToolExecutionPipeline` and emits the same event. The row's
+ * `config.allPresets` switch decides which presets it wraps: `false` (the
+ * default) retries only Agents composed under `ptc-lite` or
+ * `ptc-lite-cordis`, read from the authoritative `agentPresets` binding;
+ * `true` retries every preset. A deployment without a preset registry still
+ * works in either mode (`allPresets: true` needs no preset lookup, and the
+ * default simply wraps no preset-free Agent).
  *
  * Cordis admits exactly one `next()` call per waterfall listener ("next() called
  * multiple times" otherwise), so a retry re-runs the body directly through the
@@ -92,6 +94,12 @@ const RETRY_DELAYS_MS = Object.freeze([300, 600, 1000, 2000, 4000])
  * string comparison.
  */
 const TOOL_NAMES = Object.freeze(['edit', 'write', 'apply_patch'])
+
+/** The two presets a default (non-`allPresets`) row covers. */
+const LITE_PRESET_IDS = Object.freeze(['ptc-lite', 'ptc-lite-cordis'])
+
+/** Whether an unconfigured row wraps every preset instead of only the two lite presets. */
+const DEFAULT_ALL_PRESETS = false
 
 /** The exact text the Windows backend puts in the error and its cause. */
 const REPLACE_FILE_EIO = /ReplaceFileW EIO \(Win32 1175\)/
@@ -188,15 +196,60 @@ async function withRetry(exec, next, sleep = wait) {
 }
 
 /**
- * Wrap this preset's file-mutating calls with the bounded retry.
- *
- * The listener is registered on the preset row's scope; `tools/execute` is
- * scope-filtered, so this instance hears only Agents under the mounted preset.
- * @param ctx - the mounting composition's scope context.
+ * Validate the row's `allPresets` switch.
+ * @param config - the row's raw `config`, or nothing.
+ * @returns `true` to wrap every preset, `false` to wrap only the two lite presets.
+ * @throws when `allPresets` is present but is not a boolean.
  */
-function apply(ctx) {
+function resolveAllPresets(config) {
+  if (config === undefined || config.allPresets === undefined) return DEFAULT_ALL_PRESETS
+  if (typeof config.allPresets !== 'boolean') {
+    throw new Error(`fs-retry: config.allPresets must be a boolean, got ${JSON.stringify(config.allPresets)}`)
+  }
+  return config.allPresets
+}
+
+/**
+ * Read the preset an Agent is composed with, when the deployment exposes it.
+ *
+ * Deliberately optional: this bundle also mounts in compositions without a
+ * preset registry (preset-free deployments and unit tests), where only the
+ * unscoped `allPresets: true` mode can identify callers.
+ * @param ctx - the mounting composition's scope context.
+ * @param agent - the call's caller Agent, when it has one.
+ * @returns its preset id, or `undefined` when the service or the binding is absent.
+ */
+function composedPresetOf(ctx, agent) {
+  return ctx.get?.('agentPresets')?.composedPreset?.(agent.ctx)
+}
+
+/**
+ * Whether this row should retry one call.
+ * @param ctx - the mounting composition's scope context.
+ * @param agent - the call's caller Agent, when it has one.
+ * @param allPresets - the resolved `config.allPresets` switch.
+ * @returns `true` for every preset when `allPresets`, otherwise only for the two lite presets.
+ */
+function appliesToAgent(ctx, agent, allPresets) {
+  if (allPresets) return true
+  if (agent === undefined || agent === null) return false
+  const presetId = composedPresetOf(ctx, agent)
+  return presetId !== undefined && LITE_PRESET_IDS.includes(presetId)
+}
+
+/**
+ * Wrap the configured presets' file-mutating calls with the bounded retry.
+ *
+ * The listener is registered on the host row's unscoped context, so it hears
+ * every Agent's calls; `appliesToAgent` narrows it to the chosen presets.
+ * @param ctx - the mounting composition's scope context.
+ * @param config - optional `allPresets` switch.
+ */
+function apply(ctx, config = {}) {
+  const allPresets = resolveAllPresets(config)
   ctx.on('tools/execute', async (exec, next) => {
     if (!TOOL_NAMES.includes(exec.name)) return next()
+    if (!appliesToAgent(ctx, exec.agent, allPresets)) return next()
     return withRetry(exec, next)
   })
 }
@@ -206,9 +259,14 @@ const internals = {
   RETRY_DELAYS_MS,
   REPLACE_FILE_BUSY_WIN32,
   TOOL_NAMES,
+  LITE_PRESET_IDS,
+  DEFAULT_ALL_PRESETS,
   isReplaceFileEio,
   isReplaceFileEioResult,
   withRetry,
+  resolveAllPresets,
+  composedPresetOf,
+  appliesToAgent,
 }
 
 export { apply, inject, internals, name }

@@ -46,7 +46,7 @@ profile (`@deepseek-ai/dsh-agent-preset-registry` → `selectedDefault: ptc-lite
 | `read` | Numbered `N⇥text` view, up to 8,000 lines / 200 KB per call. `format: 'raw'` returns the untouched byte-exact slice for writing back. |
 | `grep` / `glob` | 40 matches (max 5 per file, path order) / 60 paths, plus a count header and "search too broad, narrow it". Re-run narrower for more. |
 | Long `bash` / `job_output` | A 6,000 / 4,000-character window plus a pointer to the full log. Every `job_output` read is appended to `<session>/jobs/<job_id>.log`, which the model can read. |
-| Windows writes | `ReplaceFileW EIO (Win32 1175)` is retried up to 5 times (0.3 s → 4 s backoff, ~8 s total). Any other error fails immediately. |
+| Windows writes | `ReplaceFileW EIO (Win32 1175)` is retried up to 5 times (0.3 s → 4 s backoff, ~8 s total). Any other error fails immediately. Applies to the `ptc-lite` and `ptc-lite-cordis` presets by default; set the host `fs-retry` row's `config.allPresets: true` to apply it to every preset. |
 | Prompt | Several sections dropped, including `harness:source` and `ui:deliverable-file-references`. |
 
 ## The two presets

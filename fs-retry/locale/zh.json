@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "文件修改重试",
-    "description": "包装 edit、write 与 apply_patch 的工具分发，只在遇到 ReplaceFileW EIO (Win32 1175) 这种瞬时失败时重试：分别退避 0.3、0.6、1.0、2.0、4.0 秒后再试，因此模型仍调用同名工具，看到的参数与结果结构也与原生完全一致。"
+    "description": "包装 edit、write 与 apply_patch 的工具分发，只在遇到 ReplaceFileW EIO (Win32 1175) 这种瞬时失败时重试：分别退避 0.3、0.6、1.0、2.0、4.0 秒后再试，因此模型仍调用同名工具，看到的参数与结果结构也与原生完全一致。默认只作用于 ptc-lite 与 ptc-lite-cordis 两个预设；将 config.allPresets 设为 true 可作用于所有预设。"
   }
 }

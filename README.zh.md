@@ -42,7 +42,7 @@ dsh plugin --profile web add dsh-bash-native   # 仅 Windows
 | `read` | 带行号 `N⇥text` 的默认视图，单次最多 8,000 行 / 200 KB。`format: 'raw'` 返回逐字节的原文切片，用于写回。 |
 | `grep` / `glob` | 40 条匹配（每文件最多 5 条，按路径排序）/ 60 条路径，另有计数头和“搜索范围过宽，请缩小”。想看更多就缩小范围重跑。 |
 | 长 `bash` / `job_output` | 6,000 / 4,000 字符的窗口，附完整日志的落盘路径。每次 `job_output` 读取都会先追加到 `<session>/jobs/<job_id>.log`，模型可以去读。 |
-| Windows 写入 | `ReplaceFileW EIO (Win32 1175)` 最多重试 5 次（0.3 s → 4 s 退避，约 8 秒）；其他错误立即失败。 |
+| Windows 写入 | `ReplaceFileW EIO (Win32 1175)` 最多重试 5 次（0.3 s → 4 s 退避，约 8 秒）；其他错误立即失败。默认只作用于 `ptc-lite` 与 `ptc-lite-cordis` 两个预设；把宿主行 `fs-retry` 的 `config.allPresets` 设为 `true` 即可作用于所有预设。 |
 | 系统提示 | 去掉若干段，包括 `harness:source` 与 `ui:deliverable-file-references`。 |
 
 ## 两个预设

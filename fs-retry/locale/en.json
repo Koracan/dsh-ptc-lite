@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Mutation retry",
-    "description": "Wraps the tool dispatch of edit, write and apply_patch and retries only the transient ReplaceFileW EIO (Win32 1175) failure: five retries after 0.3, 0.6, 1.0, 2.0 and 4.0 seconds, so the model keeps calling the same tools and sees the same result schemas."
+    "description": "Wraps the tool dispatch of edit, write and apply_patch and retries only the transient ReplaceFileW EIO (Win32 1175) failure: five retries after 0.3, 0.6, 1.0, 2.0 and 4.0 seconds, so the model keeps calling the same tools and sees the same result schemas. Applies to the ptc-lite and ptc-lite-cordis presets by default; set config.allPresets to true to apply it to every preset."
   }
 }
