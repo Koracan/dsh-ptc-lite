@@ -1,6 +1,6 @@
 {
   "name": "dsh-ptc-lite",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": false,
   "type": "module",
   "description": "PTC-Lite agent presets (workspace and Cordis customization) with a native Windows bash (dsh-bash-native), prompt trim, terse tool results, and a Windows mutation retry (edit/write/apply_patch)",
