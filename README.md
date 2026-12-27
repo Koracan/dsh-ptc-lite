@@ -8,7 +8,7 @@ and a retry for the transient Windows file-mutation failure.
 
 ## Requirements
 
-- DSH `^0.2.3-alpha.3`.
+- DSH `>=0.2.3-alpha.3`.
 - **Windows:** `dsh-bash-native`. The preset mounts its own native bash there and
   fails at mount rather than offering a `bash` that cannot work. On POSIX it is
   neither installed nor needed.

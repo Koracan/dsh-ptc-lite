@@ -26,7 +26,7 @@
         name: PTC Lite 模式
         description:
           基于 PTC 模式的精简版：仅保留 shell、文件读写与搜索、后台任务、技能、子代理委派、追问与联网，
-          并把工具结果压成带落盘指针的紧凑文本；删除 goal、todo、计划模式与 present。
+          并把工具结果压成带落盘指针的紧凑文本。
         plugins:
           # The `ptc-lite` agent preset: PTC mode with the scaffolding cut down.
           #

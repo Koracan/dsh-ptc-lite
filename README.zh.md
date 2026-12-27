@@ -8,7 +8,7 @@
 
 ## 环境要求
 
-- DSH `^0.2.3-alpha.3`。
+- DSH `>=0.2.3-alpha.3`。
 - **Windows：** 需要 `dsh-bash-native`。预设自带原生 bash，装不上时会在挂载阶段直接
   失败，而不是提供一个每次调用都报错的 `bash`。POSIX 上不需要、也不会安装它。
 - 部署方的输出预算要放得下预设的读取上限：profile 的 patch 文件里
